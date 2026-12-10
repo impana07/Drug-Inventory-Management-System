@@ -1,0 +1,15 @@
+# Java compiled files
+*.class
+
+# VS Code settings
+.vscode/
+
+# IntelliJ
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Database credentials
+.env
