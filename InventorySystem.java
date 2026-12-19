@@ -257,16 +257,23 @@ right.setBackground(new Color(90,140,255));
 
 /* ---------------- LOGIN ACTION ---------------- */
 
-        login.addActionListener(e->{
-            if(user.getText().equals("admin") &&
-               String.valueOf(pass.getPassword()).equals("1234")){
-                new InventorySystem().setVisible(true);
-                dispose();
-            }
-            else{
-                JOptionPane.showMessageDialog(this,"Invalid Login");
-            }
-        });
+    login.addActionListener(e -> {
+    String username = user.getText().trim();
+    String password = String.valueOf(pass.getPassword());
+
+    try {
+        if (UserDAO.authenticate(username, password)) {
+            new InventorySystem().setVisible(true);
+            dispose();
+        } else {
+            JOptionPane.showMessageDialog(this,
+                    "Invalid username or password.");
+        }
+    } catch (Exception ex) {
+        JOptionPane.showMessageDialog(this,
+                "Login error: " + ex.getMessage());
+    }
+});
     }
 }
 /* ============ MAIN SYSTEM ============ */
@@ -570,12 +577,27 @@ add(form, BorderLayout.EAST);
             new LoginFrame().setVisible(true);
         });
 
-        loadSampleData();
+        loadMedicinesFromDatabase();
         refreshTable();
         checkExpiredSound();
     }
 
 /* METHODS */
+
+    // Load medicine records from MySQL through the DAO.
+    void loadMedicinesFromDatabase(){
+        try {
+            list = MedicineDAO.getAllMedicines();
+            System.out.println("Medicines loaded from database: " + list.size());
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(
+                this,
+                "Unable to load medicines from database: " + e.getMessage(),
+                "Database Error",
+                JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
 
     JButton menuBtn(String t){
     JButton b = new JButton(t);
@@ -587,41 +609,99 @@ add(form, BorderLayout.EAST);
     return b;
 }
 
-    void addMedicine(){
-        try{
-            String n=nameField.getText();
-            int q=Integer.parseInt(qtyField.getText());
-            LocalDate d=LocalDate.parse(expField.getText());
+    void addMedicine() {
+    try {
+        String n = nameField.getText().trim();
+        int q = Integer.parseInt(qtyField.getText().trim());
+        LocalDate d = LocalDate.parse(expField.getText().trim());
 
-            if(find(n)!=null){
-                JOptionPane.showMessageDialog(this,"Already Exists");
-                return;
-            }
-            list.add(new Medicine(n,q,d));
-            refreshTable();
-        }catch(Exception e){
-            JOptionPane.showMessageDialog(this,"Invalid Input");
+        if (n.isEmpty() || q < 0) {
+            JOptionPane.showMessageDialog(this, "Enter valid medicine details.");
+            return;
         }
-    }
 
-    void updateMedicine(){
-        try{
-            Medicine m=find(nameField.getText());
-            if(m!=null){
-                m.qty=Integer.parseInt(qtyField.getText());
-                m.expiry=LocalDate.parse(expField.getText());
-                refreshTable();
-            }
-        }catch(Exception e){}
-    }
+        boolean inserted = MedicineDAO.insertMedicine(n, q, d);
 
-    void deleteMedicine(){
-        Medicine m=find(nameField.getText());
-        if(m!=null){
-            list.remove(m);
+        if (inserted) {
+            JOptionPane.showMessageDialog(this, "Medicine added successfully!");
+            loadMedicinesFromDatabase();
             refreshTable();
         }
+
+    } catch (java.time.format.DateTimeParseException e) {
+        JOptionPane.showMessageDialog(this,
+                "Enter expiry date in yyyy-mm-dd format.");
+    } catch (NumberFormatException e) {
+        JOptionPane.showMessageDialog(this,
+                "Quantity must be a valid number.");
+    } catch (java.sql.SQLException e) {
+        JOptionPane.showMessageDialog(this,
+                "Database error: " + e.getMessage());
     }
+}
+
+    void updateMedicine() {
+    try {
+        String n = nameField.getText().trim();
+        int q = Integer.parseInt(qtyField.getText().trim());
+        LocalDate d = LocalDate.parse(expField.getText().trim());
+
+        if (n.isEmpty() || q < 0) {
+            JOptionPane.showMessageDialog(this, "Enter valid details.");
+            return;
+        }
+
+        boolean updated = MedicineDAO.updateMedicine(n, q, d);
+
+        if (updated) {
+            JOptionPane.showMessageDialog(this, "Medicine updated successfully!");
+            loadMedicinesFromDatabase();
+            refreshTable();
+        } else {
+            JOptionPane.showMessageDialog(this, "Medicine not found!");
+        }
+
+    } catch (Exception e) {
+        JOptionPane.showMessageDialog(this,
+                "Error: " + e.getMessage());
+    }
+}
+
+    void deleteMedicine() {
+    String n = nameField.getText().trim();
+
+    if (n.isEmpty()) {
+        JOptionPane.showMessageDialog(this, "Enter medicine name.");
+        return;
+    }
+
+    int confirm = JOptionPane.showConfirmDialog(
+            this,
+            "Are you sure you want to delete " + n + "?",
+            "Confirm Delete",
+            JOptionPane.YES_NO_OPTION
+    );
+
+    if (confirm != JOptionPane.YES_OPTION) {
+        return;
+    }
+
+    try {
+        boolean deleted = MedicineDAO.deleteMedicine(n);
+
+        if (deleted) {
+            JOptionPane.showMessageDialog(this, "Medicine deleted successfully!");
+            loadMedicinesFromDatabase();
+            refreshTable();
+        } else {
+            JOptionPane.showMessageDialog(this, "Medicine not found!");
+        }
+
+    } catch (Exception e) {
+        JOptionPane.showMessageDialog(this,
+                "Error: " + e.getMessage());
+    }
+}
 
     void searchMedicine(){
         Medicine m=find(searchField.getText());
